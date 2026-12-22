@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# save-ref.sh — Download Figma node screenshots as reference images
+# save-ref.sh — Download Figma node screenshots as reference images, and record
+# the section in the campaign's export log (scripts/lib/export-log.js)
 #
 # Usage:
 #   ./scripts/save-ref.sh <campaign-slug> <section-name> <desktop-node-id-or-url> <tablet-node-id-or-url> <mobile-node-id-or-url>
@@ -131,3 +132,50 @@ PY
 
 echo ""
 echo "Reference images saved to $REF_DIR/"
+
+# The handoff manifest builds section_exports[] from the export log, and
+# campaigns-os doctor blocks a Figma export without it. Record the section here,
+# unless Figma returned no image at all: that run says nothing about an export.
+if [ -n "$DOWNLOADED_LABELS" ]; then
+  node - "$(dirname "$0")/lib" "$FILE_KEY" "$DOWNLOADED_LABELS" "$@" <<'JS'
+const fs = require('fs');
+const path = require('path');
+
+const [libDir, fileKey, downloaded, ...args] = process.argv.slice(2);
+const { EXPORT_LOG_REL, appendExportLog } = require(path.resolve(libDir, 'export-log'));
+const { normalizeNodeId } = require(path.resolve(libDir, 'figma-rest'));
+
+const [slug, section, ...nodes] = args;
+const campaignDir = `src/${slug}`;
+const partial = `${campaignDir}/_includes/landing/${section}.html`;
+const nodeInputs = {};
+const nodeIds = {};
+const warnings = [];
+['desktop', 'tablet', 'mobile'].forEach((bp, index) => {
+  if (!nodes[index]) return;
+  nodeInputs[bp] = nodes[index];
+  nodeIds[bp] = normalizeNodeId(nodes[index]);
+  if (!downloaded.split(' ').includes(bp)) warnings.push(`${bp}: no render URL returned by /v1/images.`);
+});
+
+const entry = appendExportLog({
+  campaignDir,
+  summary: {
+    section,
+    type: 'semantic',
+    fileKey,
+    nodeIds,
+    nodeInputs,
+    command: `./scripts/save-ref.sh ${args.join(' ')}`,
+    partial: fs.existsSync(partial) ? partial : null,
+    images: [],
+    hotspots: {},
+    annotations: 0,
+    warnings,
+  },
+});
+console.log(entry.type === 'semantic'
+  ? `Section recorded in ${campaignDir}/${EXPORT_LOG_REL}`
+  : `Export log unchanged: npm run extract already logged ${section} as ${entry.type}`);
+JS
+fi

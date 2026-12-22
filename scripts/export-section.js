@@ -34,10 +34,10 @@ const tree = require('./lib/figma-tree');
 const { computeHotspot } = require('./lib/hotspots');
 const { renderHotspotSection, renderAccordionSection, varPrefix } = require('./lib/interactive-html');
 const { extractAccordionItems } = require('./lib/accordion-extract');
+const { appendExportLog } = require('./lib/export-log');
 
 const ROOT = path.resolve(__dirname, '..');
 const BREAKPOINTS = ['desktop', 'tablet', 'mobile'];
-const EXPORT_LOG_REL = path.join('.campaigns-os', 'source-export-log.json');
 
 main().catch((error) => {
   console.error(`Error: ${error.message}`);
@@ -121,7 +121,7 @@ async function main() {
     console.log(html);
   }
 
-  if (!opts['dry-run']) appendExportLog({ slug, summary, opts });
+  if (!opts['dry-run']) appendExportLog({ campaignDir: path.join(ROOT, 'src', slug), summary, opts });
   printSummary(section, summary);
 }
 
@@ -305,46 +305,6 @@ function requireOpt(opts, key) {
 
 function relative(p) {
   return path.relative(ROOT, p) || p;
-}
-
-function appendExportLog({ slug, summary, opts }) {
-  const campaignDir = path.join(ROOT, 'src', slug);
-  const logPath = path.join(campaignDir, EXPORT_LOG_REL);
-  const entry = {
-    exported_at: new Date().toISOString(),
-    generator: 'figma-sections-export',
-    source_type: summary.type === 'hotspot' ? 'figma_hotspot_image_slice' : 'semantic_figma_export',
-    screenshot_fallback_used: false,
-    section: summary.section,
-    type: summary.type,
-    file_key: summary.fileKey || null,
-    node_ids: summary.nodeIds,
-    node_inputs: summary.nodeInputs,
-    command: summary.command,
-    partial: summary.partial || null,
-    images: summary.images,
-    hotspots: summary.hotspots,
-    annotations: summary.annotations,
-    warnings: summary.warnings,
-    dry_run: opts['dry-run'] === true,
-    button_name: opts['button-name'] || null,
-  };
-
-  let log = { schema_version: 'figma-sections-export-log/v0', entries: [] };
-  if (fs.existsSync(logPath)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(logPath, 'utf8'));
-      if (parsed && Array.isArray(parsed.entries)) log = parsed;
-    } catch {
-      log = { schema_version: 'figma-sections-export-log/v0', entries: [] };
-    }
-  }
-
-  log.entries = log.entries.filter((item) => item.section !== entry.section);
-  log.entries.push(entry);
-  log.entries.sort((a, b) => String(a.section).localeCompare(String(b.section)));
-  fs.mkdirSync(path.dirname(logPath), { recursive: true });
-  fs.writeFileSync(logPath, JSON.stringify(log, null, 2) + '\n');
 }
 
 function redactCommand(argv) {
