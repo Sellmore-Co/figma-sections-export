@@ -1071,6 +1071,8 @@ src/novaburn-presale/_ref/
 
 **These refs are also the handoff's source-screenshot proof.** `npm run handoff` stitches every section's `_ref/{section}-desktop.png` and `-mobile.png`, in `landing.html` include order, into `_ref/pages/landing-desktop.png` / `-mobile.png` and records them in the campaigns-os manifest; campaigns-os 1.20 refuses intake without them. So every section on the page needs its desktop and mobile refs saved before handoff, at one frame width per viewport — `npm run validate` names any section whose ref is missing. Do not skip `save-ref` for a section just because you are not comparing it.
 
+**`save-ref.sh` also records the section in the export log**, `src/{slug}/.campaigns-os/source-export-log.json`; parallel section agents can run it at the same time. Handoff copies the log into the manifest's `section_exports[]`, and campaigns-os `doctor` blocks an export without it. If `npm run validate` or handoff names a section with no `section_exports[]` entry, run `save-ref` for it even when its PNGs are already correct: refs saved by an older `save-ref.sh` left no entry.
+
 ---
 
 ### Step 6 — Download Figma assets immediately

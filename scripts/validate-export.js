@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Liquid } = require('liquidjs');
 const { SCHEMA_VERSION: MANIFEST_SCHEMA_VERSION, PAGE_DETECTORS } = require('./write-handoff-manifest');
+const { sectionExportProblems } = require('./lib/export-log');
 const { REQUIRED_VIEWPORTS, readPngHeader } = require('./lib/page-screenshots');
 const { extractFontUsages, isSafeFamily, parseFontFaces } = require('./font-contract');
 
@@ -75,7 +76,8 @@ Checks exported local campaigns for:
   - Swiper/accordion/expandable/video markup that bypasses shared data-* contracts
   - missing reference wrappers for landing and presell pages
   - source-html manifest (.campaigns-os/source-html-manifest.json) consistency when present,
-    including desktop + mobile source screenshots per page (campaigns-os 1.20 intake gate)`);
+    including desktop + mobile source screenshots per page (campaigns-os 1.20 intake gate)
+    and a section_exports[] entry for every landing partial`);
 }
 
 function resolveTargets(rawTargets) {
@@ -289,6 +291,12 @@ function validateManifestProvenance(campaignDir, relManifest, manifest) {
         warnings.push(`${relManifest}: section export "${section.section || '(unknown)'}" has no node_ids`);
       }
     }
+  }
+
+  // campaigns-os doctor blocks intake when section_exports[] is empty. Fail here
+  // too, and name every partial without an entry so a half-logged page fails.
+  for (const problem of sectionExportProblems(campaignDir, provenance.section_exports)) {
+    errors.push(`${relManifest}: ${problem}`);
   }
 }
 
