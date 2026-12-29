@@ -79,7 +79,7 @@ Every image layer must be named with one of three prefixes. Pick the right one â
 ## Colors
 
 - All colors reference **Figma Color Variables** â€” no hardcoded hex values
-- Color variables follow the naming convention: `brand/primary`, `brand/secondary`, `surface/background`, `text/primary`, etc.
+- Color variables use the library's names: `color/brand/primary`, `color/brand/secondary`, `color/brand/whitespace`, `color/text/primary`, etc.
 
 ---
 
