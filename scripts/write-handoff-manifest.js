@@ -45,6 +45,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { readExportLog } = require('./lib/export-log');
 const { buildPageScreenshots } = require('./lib/page-screenshots');
 
 const SCHEMA_VERSION = 'source-html-manifest/v0';
@@ -240,17 +241,6 @@ function walk(dir, prefix = '') {
     if (entry.isFile()) out.push(relPath);
   }
   return out;
-}
-
-function readExportLog(campaignDir) {
-  const logPath = path.join(campaignDir, '.campaigns-os', 'source-export-log.json');
-  if (!fs.existsSync(logPath)) return null;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(logPath, 'utf8'));
-    return parsed && Array.isArray(parsed.entries) ? parsed : null;
-  } catch {
-    return null;
-  }
 }
 
 function buildProducerProvenance({ campaignDir, generatorRoot, files, exportLog }) {

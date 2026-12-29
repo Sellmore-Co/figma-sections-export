@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { describeScreenshots, parsePageIdArgs, writeManifest } = require('./write-handoff-manifest');
+const { sectionExportProblems } = require('./lib/export-log');
 const { REQUIRED_VIEWPORTS } = require('./lib/page-screenshots');
 
 const root = path.resolve(__dirname, '..');
@@ -98,6 +99,12 @@ try {
     if (missing.length) {
       missing.forEach((m) => console.error(`[handoff] ERROR: ${m}`));
       console.error('[handoff] Missing source screenshot proof; campaigns-os intake would block. Save the refs named above and re-run handoff.');
+      process.exit(1);
+    }
+    // The same for the export log: refs saved by an older save-ref.sh left no entry.
+    const unlogged = sectionExportProblems(campaignDir, manifest.producer_provenance.section_exports);
+    if (unlogged.length) {
+      unlogged.forEach((problem) => console.error(`[handoff] ERROR: ${problem}`));
       process.exit(1);
     }
   }

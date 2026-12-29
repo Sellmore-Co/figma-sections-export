@@ -121,6 +121,19 @@ campaigns-os records the `path` and never opens or copies the file: the Design S
 
 The stitch is refused, with the reason recorded, when the section refs for a viewport have different widths. A page with a jagged edge is not a picture of the design; re-export the odd section at the same frame width.
 
+### `producer_provenance.section_exports[]` and the export log
+
+campaigns-os `doctor` blocks a Figma export whose `section_exports[]` is empty. The manifest writer fills it from the export log, `src/<slug>/.campaigns-os/source-export-log.json`, which holds one entry per section: its type, Figma file key, node IDs per breakpoint, partial, and the command that ran. Two scripts write the log, both through `scripts/lib/export-log.js`:
+
+- `save-ref.sh` logs the section it saves refs for as `semantic`. This is how sections exported through the Figma MCP path, the default, get into the log.
+- `npm run extract` logs the section it generates as `accordion` or `hotspot`.
+
+Running either script again for a section replaces its entry, or leaves the log alone when nothing but the time would change. There is one exception: `save-ref.sh` keeps an entry that `npm run extract` wrote. Every section needs refs, including extracted ones, and a hotspot must not turn into a `semantic` entry because its refs were saved.
+
+Refs saved before `save-ref.sh` wrote the log have no entry: run it once more for each section `npm run validate` names, then re-run handoff. Running `save-ref.sh` after handoff for other frames changes the log, so validate reports a hash mismatch until handoff runs again.
+
+A log that is not valid JSON stops `save-ref.sh`, `npm run extract` and handoff, which name the file and leave it as it is. Repair it by hand: starting an empty log would lose every other section's entry.
+
 ## How campaigns-os consumes it
 
 `campaigns-os prepare-build` (Slice 1 consumer, not yet wired) reads the manifest when:
@@ -141,13 +154,14 @@ If the manifest is absent, behavior is unchanged from today: campaigns-os falls 
 - Every `landing.html` / `presell.html` on disk should be listed in `pages[]` (warning if not — partial campaigns are valid, but unintended drift should surface).
 - Duplicate `page_id` entries are an error.
 - When `producer_provenance` is present for Campaigns OS semantic handoff, `source_type` must be `semantic_figma_export`, `screenshot_fallback_used` must be `false`, and `section_exports[]` must not contain explicit `hotspot` image-slice exports. Hotspots are an escape hatch for image-only strips, not semantic source material.
+- When `producer_provenance` is present, `section_exports[]` must not be empty, and every partial directly in `_includes/landing/` must have an entry. The error names the sections without one. Handoff stops on the same two problems, after writing the manifest.
 - When `producer_provenance` is present, every page must carry `screenshots[]` with an **available** `desktop` and `mobile` entry whose file exists, whose sha256 matches, and whose recorded width and height match the PNG. A missing or unavailable entry is an error that quotes the recorded `unavailable_reason`, so a local PASS predicts a campaigns-os intake pass. A desktop width other than 1440px, or a mobile width other than 375px or 390px, is a warning, not an error: the gate does not check width, and the refs on disk are not all 1x. `save-ref.sh` rendered at `scale=1.5` until commit 2c56453 (July 2026), so every ref set saved before then is 2160 / 563 px wide and a strict rule would fail all of them. Mixed 1x and 1.5x refs on one page are still refused at stitch time with the widths named.
 
 A missing manifest is **not** an error during validate — the manifest is a handoff artifact and validate runs throughout the iteration loop.
 
 ## `mixed_figma_export`
 
-`producer_provenance.source_type` is `mixed_figma_export` whenever the export log holds a `hotspot` entry, and campaigns-os accepts only `semantic_figma_export`. That is the gate working as designed: a hotspot is an image slice with baked text, not semantic source material. The remedy is to re-export the hotspot section through the semantic path (the default `get_design_context` flow, or `npm run extract` with `--type accordion` for FAQ-style sections), remove its `hotspot` entry from `.campaigns-os/source-export-log.json`, and re-run handoff.
+`producer_provenance.source_type` is `mixed_figma_export` whenever the export log holds a `hotspot` entry, and campaigns-os accepts only `semantic_figma_export`. That is the gate working as designed: a hotspot is an image slice with baked text, not semantic source material. The remedy is to remove the section's `hotspot` entry from `.campaigns-os/source-export-log.json`, re-export it through the semantic path (the default `get_design_context` flow with `save-ref.sh`, or `npm run extract` with `--type accordion` for FAQ-style sections), which logs it again, and re-run handoff.
 
 Do not edit `source_type` in the manifest by hand: handoff rewrites the whole file from the export log and the files on disk, and `npm run validate` checks the recorded values against that log, so a hand edit is either overwritten or flagged.
 

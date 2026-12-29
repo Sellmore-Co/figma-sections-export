@@ -54,6 +54,9 @@ function makeCampaign() {
   solidPng(path.join(dir, '_ref', 'hero-1-desktop.png'), 1440, 10, [255, 0, 0]);
   solidPng(path.join(dir, '_ref', 'benefits-2-desktop.png'), 1440, 20, [0, 255, 0]);
   solidPng(path.join(dir, '_ref', 'hero-1-mobile.png'), 375, 8, [0, 0, 255]);
+  write(path.join(dir, '.campaigns-os', 'source-export-log.json'), JSON.stringify({
+    entries: ['benefits-2', 'hero-1'].map((section) => ({ section, type: 'semantic', file_key: 'KEY', node_ids: { desktop: '1:1' } })),
+  }));
   return dir;
 }
 
@@ -249,6 +252,27 @@ module.exports = function registerPageScreenshotTests({ assert, fixtures, test }
       solidPng(path.join(dir, '_ref', 'benefits-2-mobile.png'), 375, 5, [9, 9, 9]);
       const stdout = execFileSync('node', [path.join(__dirname, '..', 'handoff.js'), slug, '--no-compress'], { stdio: 'pipe', encoding: 'utf8' });
       assert.match(stdout, /Ready for developer handoff/);
+    } finally {
+      fs.rmSync(src, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('handoff exits non-zero when a section has no export log entry', () => {
+    const slug = `fse-log-handoff-${process.pid}`;
+    const dir = path.join(GENERATOR_ROOT, 'src', slug);
+    const src = makeCampaign();
+    try {
+      solidPng(path.join(src, '_ref', 'benefits-2-mobile.png'), 375, 5, [9, 9, 9]);
+      write(path.join(src, '.campaigns-os', 'source-export-log.json'), JSON.stringify({
+        entries: [{ section: 'hero-1', type: 'semantic', file_key: 'KEY', node_ids: { desktop: '1:1' } }],
+      }));
+      fs.cpSync(src, dir, { recursive: true });
+      assert.throws(() => execFileSync('node', [path.join(__dirname, '..', 'handoff.js'), slug, '--no-compress'], { stdio: 'pipe', encoding: 'utf8' }), (error) => {
+        assert.match(error.stderr, /\[handoff\] ERROR: no section_exports\[\] entry for section\(s\) benefits-2: run save-ref\.sh/);
+        assert.doesNotMatch(error.stdout, /Ready for developer handoff/);
+        return true;
+      });
     } finally {
       fs.rmSync(src, { recursive: true, force: true });
       fs.rmSync(dir, { recursive: true, force: true });
