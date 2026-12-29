@@ -281,7 +281,7 @@ Every Figma frame, style, and naming convention maps 1:1 to a framework concept.
 | Contained image    | `img:{filename}`       | `img:hero-product`         | `<img>` + `object-contain`             |
 | Background image   | `bg:{filename}`        | `bg:hero-bg`               | CSS `background-image`                 |
 | Composed image     | `img-group:{filename}` | `img-group:hero-composite` | `<img>` (group exported as single PNG) |
-| Color style        | `brand/{name}`         | `brand/primary`            | `--brand-primary`                      |
+| Color variable     | `color/brand/{name}`   | `color/brand/primary`      | `--brand-primary`                      |
 
 
 ---
@@ -351,6 +351,8 @@ Then reference them directly in the partial:
 ```
 
 `cta_params` is defined once in page frontmatter and **must include the leading `?`** (e.g. `cta_params: "?utm_source=landing"`); leave it unset for no passthrough. Match this on every exported CTA so handoff pages keep the shipped tracking contract.
+
+**Prices are not copy.** On landing and presell pages the campaign's own prices are bound to their package or offer through the Campaign Cart SDK, as the [starter templates' rule](https://github.com/NextCommerceCo/campaign-cart-starter-templates/blob/main/docs/campaign-page-kit-template-context.md) says. Do not treat a price in the Figma file as final text, in frontmatter or in markup. List each one in the handoff notes so the campaign developer binds it.
 
 `**campaign_include**` — renders a partial from `_includes/`:
 
@@ -450,22 +452,28 @@ Script compares mobile/desktop variants and generates responsive classes:
 
 ### Colors (Figma Color Variables → CSS custom properties)
 
+Use the names the Figma file carries. The canonical list is the variable table in the public skills repo, [`figma-contract.md`](https://github.com/NextCommerceCo/skills/blob/main/next-theme-figma/references/figma-contract.md#colors-tokens-and-settings), which also records where each name is bound. The table below mirrors its colour rows for the properties `tokens.css` has. Older files and docs use the alias names: read an alias as its canonical name.
 
-| Figma Style Name     | CSS Custom Property |
-| -------------------- | ------------------- |
-| `brand/primary`      | `--brand-primary`   |
-| `brand/secondary`    | `--brand-secondary` |
-| `brand/accent`       | `--brand-accent`    |
-| `surface/background` | `--surface-bg`      |
-| `surface/card`       | `--surface-card`    |
-| `surface/alt`        | `--surface-alt`     |
-| `text/primary`       | `--text-primary`    |
-| `text/secondary`     | `--text-secondary`  |
-| `text/inverse`       | `--text-inverse`    |
-| `border/default`     | `--border-default`  |
-| `state/success`      | `--success`         |
-| `state/warning`      | `--warning`         |
-| `state/error`        | `--error`           |
+| Figma variable            | Alias                              | CSS Custom Property | In real files     |
+| ------------------------- | ---------------------------------- | ------------------- | ----------------- |
+| `color/brand/primary`     | `brand/primary`                    | `--brand-primary`   | bound             |
+| `color/brand/secondary`   | `brand/secondary`                  | `--brand-secondary` | bound             |
+| `color/brand/accent`      | `brand/accent`                     | `--brand-accent`    | reserved          |
+| `color/brand/whitespace`  | `surface/background`, `surface/bg` | `--surface-bg`      | bound             |
+| —                         | —                                  | `--surface-card`    | no Figma variable |
+| —                         | —                                  | `--surface-alt`     | no Figma variable |
+| `color/text/primary`      | `text/primary`                     | `--text-primary`    | bound             |
+| `color/text/secondary`    | `text/secondary`                   | `--text-secondary`  | bound             |
+| `color/text/inverse`      | `text/inverse`                     | `--text-inverse`    | reserved          |
+| `color/border/default`    | `border/default`                   | `--border-default`  | bound             |
+| `color/state/success`     | `state/success`                    | `--state-success`   | reserved          |
+| `color/state/warning`     | `state/warning`                    | `--state-warning`   | reserved          |
+| `color/state/error`       | `state/error`                      | `--state-error`     | reserved          |
+
+- **Reserved** names are held open in the contract. No file binds them today, so an export must not expect them and the scaffold default stays.
+- The library has no `surface/*` collection. `--surface-card` and `--surface-alt` exist only in `tokens.css`.
+- The CSS property names match `scripts/new-section.sh` and the starter templates' `tokens.css`.
+- Real files bind more colour names than `tokens.css` has properties for, such as `color/brand/tertiary`, `color/background/white`, `color/text/white`, `color/border/dark` and `color/ui/*`. They are in the skills table and have no CSS custom property here yet.
 
 
 ### Typography (Figma Variables — not Text Styles)
